@@ -1,9 +1,13 @@
-import React, { useCallback, useContext, useRef, ComponentRef } from 'react'
-import { View } from 'react-native'
+import React, { useCallback, useContext, useRef, ComponentRef,  } from 'react'
+import { View,StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { BlurTargetView } from 'expo-blur'
 import { useFocusEffect } from 'expo-router'
 import { TabBlurTargetContext,TabBlurTargetRef } from '../navigation/TabBlurTargetContext'
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
+import GradientCircle from '../CodedSvg/GradientCircle'
+import { useTheme } from '../../hooks/useTheme'
+
 
 type WrapperProps = {
   children: React.ReactNode
@@ -11,6 +15,8 @@ type WrapperProps = {
 }
 
 const Wrapper = ({ children, renderOverlay }: WrapperProps) => {
+
+  const {isDark}=useTheme()
   const tabBlurContext = useContext(TabBlurTargetContext)
 
   //ref for the overlay, if any
@@ -34,22 +40,26 @@ const Wrapper = ({ children, renderOverlay }: WrapperProps) => {
   }, [registerTarget, unregisterTarget]))
 
   const screen = (
-    <View style={{
-      flex:1,
-      backgroundColor:"#000000"
-    }}>
-    <SafeAreaView className="flex-1 bg-white dark:bg-neutral-600  items-center">
+
+    <SafeAreaView
+    className="flex-1 bg-white dark:bg-neutral-800">
+      <View style={{flex:1,backgroundColor:isDark?"rgba(255,255,255,0.3)":"rgba(255,255,255,0.9)"}}>
+      <View
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}>
+          <GradientCircle/>
+      </View>
       {children}
+      </View>
     </SafeAreaView>
-    </View>
   )
 
   return (
     <View style={{ flex: 1 }}>
       {tabBlurContext ? (
-        <BlurTargetView ref={targetRef} style={{ flex: 1 }}>
+       <BlurTargetView ref={targetRef} style={{ flex: 1}}>
           {screen}
-        </BlurTargetView>
+       </BlurTargetView>
       ) : screen}
       {renderOverlay?.(targetRef)}
     </View>
