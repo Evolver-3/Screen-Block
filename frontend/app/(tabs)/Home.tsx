@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { GlassSurface } from '../../components/helper/GlassSurface';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurTargetView } from 'expo-blur';
+import { useTheme } from '../../hooks/useTheme';
 
 const apps = [
   { name: 'Instagram', letter: 'I', color: '#ff8969', used: '1h 22m', limit: '1h 30m', left: '8m left', progress: '91%' },
@@ -16,27 +17,33 @@ const apps = [
 
 export default function Home() {
   const insets = useSafeAreaInsets();
-  const targetRef=useRef<ComponentRef<typeof BlurTargetView>>(null)
+  const {isDark}=useTheme()
 
   return (
     <Wrapper
       renderOverlay={(blurTarget) => (
-        <View style={styles.topBar}>
+        <View style={[styles.topBar,{
+          top: insets.top + 20
+        }]}>
         <GlassSurface
           blurTarget={blurTarget}
           height={72}
-          radius={10}
-          intensity={20}
+          radius={50}
+          intensity={45}
           shadow={3}
           frosted={true}
-          contentStyle={{ justifyContent: 'center' }}
-          style={[{ top: insets.top + 20 }]}
+          contentStyle={{ justifyContent: 'center', paddingHorizontal:20 }}
         >
           <View
-          style={styles.glassInside}>
-            <Text style={styles.barText}>{"Today's screen time"}</Text>
+            style={styles.glassInside}>
+            <Text style={styles.barText}>
+              {"Today's screen time"}
+            </Text>
 
-            <Text>{"Chart here"}</Text>
+            <View
+            style={{padding:20, backgroundColor:"#ffffff",borderRadius:20}}>
+
+            </View>
           </View>
         </GlassSurface>
         </View>
@@ -48,16 +55,12 @@ export default function Home() {
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}>
 
-        <GlassSurface
-        blurTarget={targetRef}
-          height={200}
-          radius={10}
-          intensity={10}
-          shadow={3}
-          frosted={true}
-          style={styles.glassBig}
-        >
-          <View style={styles.glassBigInside}>
+          <View style={[styles.glassBigInside,
+            {
+              backgroundColor:isDark?"rgba(255,255,255,0.6)":"rgba(255,255,255,0.9)",
+              borderColor:isDark?"rgba(255,255,255,0.9)":"rgba(255,255,255,0.4)"
+            }
+          ]}>
             <Text style={styles.contentText}>Today’s screen time</Text>
             <Text style={styles.mainTime}>4h 28m</Text>
 
@@ -74,9 +77,7 @@ export default function Home() {
                Goal 6h 30m
               </Text>
               </View>
-            </View>
-
-        </GlassSurface>
+          </View>
 
         {/* App Data mapping */}
 
@@ -94,10 +95,14 @@ export default function Home() {
       
         {/* mapped data  */}
         {apps.map(app => 
-        <LinearGradient 
-        key={app.name} 
-        colors={['rgba(255,255,255,0.92)', 'rgba(255,255,255,0.72)', 'rgba(171,255,229,0.65)']}
-        style={styles.gradientTwo}>
+        <View
+        style={[styles.glassBigInside,
+            {
+              backgroundColor:isDark?"rgba(255,255,255,0.6)":"rgba(255,255,255,0.9)",
+              marginBottom:10,
+              borderColor:isDark?"rgba(255,255,255,0.9)":"rgba(255,255,255,0.4)"
+            }
+          ]}>
           <View
           style={[
             styles.icon,
@@ -133,7 +138,7 @@ export default function Home() {
             </View>
           </View>
 
-      </LinearGradient>
+      </View>
     )}
       </ScrollView>
     </Wrapper>
@@ -146,12 +151,12 @@ const styles=StyleSheet.create({
     position: 'absolute',
     left: '0%',
     width:"100%",
-    paddingHorizontal:10
+    paddingHorizontal:6
   },
   barText:{
     fontSize:26,
     fontWeight:'700',
-    color:"#ffffff"
+    color:"#000000"
   },
   glassInside:{
     flexDirection:"row",
@@ -169,7 +174,10 @@ const styles=StyleSheet.create({
     
   },
   glassBigInside:{
-    padding:20
+    padding:20,
+    borderRadius:20,
+    borderWidth:2,
+
   },
   contentText:{ 
     fontSize: 18, 
