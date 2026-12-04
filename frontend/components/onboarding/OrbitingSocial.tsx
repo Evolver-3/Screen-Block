@@ -1,13 +1,8 @@
 import { useEffect, useRef, ComponentRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
-import { socialIcons } from '../../data';
-import Insta from '@/assets/expo.icon/Assets/Insta.svg'
-import Facebook from '@/assets/expo.icon/Assets/Facebook.svg'
-import Yt from '@/assets/expo.icon/Assets/Yt.svg'
-import Chrome from '@/assets/expo.icon/Assets/Chrome.svg'
+import { socialIcons,svgIcons } from '../../data';
 import { GlassSurface } from '../helper/GlassSurface';
-
 
 //icons size
 const ICON_SIZE = 58;
@@ -26,7 +21,6 @@ const directions = [
   { x: -ORBIT_RADIUS, y: 0 },
 ];
 
-const svgIcons=[Insta, Facebook, Yt, Chrome]
 
 export default function OrbitingSocial() {
   const iconsTarget = useRef<ComponentRef<typeof BlurTargetView>>(null);
