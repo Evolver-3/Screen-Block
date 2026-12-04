@@ -3,11 +3,10 @@ import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import Wrapper from '../../components/helper/Wrapper';
 import {BlurTargetView} from 'expo-blur'
-import OrbitingSocialIcons from '../../components/onboarding/FloatingSocialIcons';
-import DepthGradientTiles from '../../components/onboarding/DepthGradientTiles';
-import PulsingBlob from '../../components/onboarding/PulsingBlob';
+import OrbitingSocial from '../../components/onboarding/OrbitingSocial';
 import GooeyPageIndicator from '../../components/onboarding/GooeyPageIndicator';
 import {pages} from '../../data'
+import { LinearGradient } from 'expo-linear-gradient';
 
 export default function Welcome(){
 
@@ -26,7 +25,12 @@ export default function Welcome(){
       <BlurTargetView 
         ref={targetRef}
         style={styles.background}>
-        <DepthGradientTiles />
+          <LinearGradient
+          colors={['#627df5', '#8185ff']}
+          start={{ x: 0.05, y: 0 }}
+          end={{ x: 0.95, y: 1 }}
+          style={StyleSheet.absoluteFill}
+          />
       </BlurTargetView>
           
         <ScrollView 
@@ -45,7 +49,7 @@ export default function Welcome(){
           <View
             style={styles.animate}>
               {index === 0 && <></>}
-              {index === 1 && <OrbitingSocialIcons />}
+              {index === 1 && <OrbitingSocial />}
               {index ===2 && <></>}
           </View>
               
@@ -136,9 +140,10 @@ const styles=StyleSheet.create({
     color:'#000000'
   },
   textSmall:{
-    fontSize:19,
-    lineHeight:24,
-    color:'#46454e',
+    fontSize:18,
+    fontWeight:'400',
+    lineHeight:20,
+    color:'rgba(0,0,0,0.9)',
     marginTop:14,
     marginBottom:24
   },
