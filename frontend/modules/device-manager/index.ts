@@ -37,7 +37,14 @@ const deviceManager = {
 
     }
 
-    return await nativeDeviceManager?.getInstalledAppsUsageTime() ?? []
+    const apps = await nativeDeviceManager.getInstalledAppsUsageTime();
+    if (!Array.isArray(apps)) {
+      throw new Error(
+        'DeviceManager did not return an app list. Rebuild and reinstall the Android app.'
+      );
+    }
+
+    return apps;
   }
 };
 

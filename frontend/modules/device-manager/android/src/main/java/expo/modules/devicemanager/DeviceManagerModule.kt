@@ -5,18 +5,41 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Process
 import android.provider.Settings
+import android.util.Base64
 import android.app.usage.UsageStatsManager
+import java.io.ByteArrayOutputStream
 import java.util.Calendar
 
 class DeviceManagerModule : Module() {
 
+    //helper converts an Android icon into a string
+    private fun drawableToBase64(drawable: Drawable): String {
+        val iconSize = 96
+        val bitmap = Bitmap.createBitmap(iconSize, iconSize, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+
+        val output = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+        bitmap.recycle()
+
+        return Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+    }
+
     override fun definition() = ModuleDefinition {
 
+        //kotlin file name that can be imported for uses
         Name("DeviceManager")
 
-        
         AsyncFunction("requestUsageAccess") {
             
             //?: is kotlin's null safety operator, it throws an exception if reactContext is null
@@ -98,40 +121,36 @@ class DeviceManagerModule : Module() {
             
             val launcherIntent=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             
-            
-val apps = packageManager
-    .queryIntentActivities(launcherIntent, 0)
-    .mapNotNull { it.activityInfo?.applicationInfo }
-    .distinctBy { it.packageName }
-    .filter { app ->
-        app.packageName != context.packageName &&
-        (app.flags and ApplicationInfo.FLAG_SYSTEM) == 0 &&
-        (app.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
-    }
-    .map { app ->
-        val category = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            app.category
-        } else {
-            ApplicationInfo.CATEGORY_UNDEFINED
-        }
+            val apps = packageManager
+                .queryIntentActivities(launcherIntent, 0)
+                .mapNotNull { it.activityInfo?.applicationInfo }
+                .distinctBy { it.packageName }
+                .filter {
+                    app -> app.packageName != context.packageName &&
+                        (app.flags and ApplicationInfo.FLAG_SYSTEM) == 0 &&
+                        (app.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
+                }.map {
+                    app -> val category = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        app.category
+                    } else {
+                        ApplicationInfo.CATEGORY_UNDEFINED
+                    }
+            val icon=packageManager.getApplicationIcon(app)
+            val iconBase64=drawableToBase64(icon)
 
-    val icon=packageManager.getApplicationIcon(app)
-    val iconBase64=drawableToBase64(icon)
-
-        mapOf(
-            "packageName" to app.packageName,
-            "name" to packageManager.getApplicationLabel(app).toString(),
-            "iconBase64" to iconBase64,
-            "usageMs" to (usageByPackage[app.packageName] ?: 0L),
-            "category" to when (category) {
-                ApplicationInfo.CATEGORY_SOCIAL -> "social"
-                ApplicationInfo.CATEGORY_GAME -> "game"
-                else -> "other"
-            }
-        )
-        
-    }
-            
+            mapOf(
+                "packageName" to app.packageName,
+                "name" to packageManager.getApplicationLabel(app).toString(),
+                "iconBase64" to iconBase64,
+                "usageMs" to (usageByPackage[app.packageName] ?: 0L),
+                "category" to when (category) {
+                    ApplicationInfo.CATEGORY_SOCIAL -> "social"
+                    ApplicationInfo.CATEGORY_GAME -> "game"
+                    else -> "other"
+                }
+            )
+      }
+            apps
         }
     }
 }
