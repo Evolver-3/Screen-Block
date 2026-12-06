@@ -1,0 +1,381 @@
+import { useState, useEffect, useRef, type ComponentRef } from 'react';
+import { View, Text, Pressable, StyleSheet, TextInput, Image, useWindowDimensions } from 'react-native';
+import Animated, {
+  Easing,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  Extrapolation
+} from 'react-native-reanimated';
+import { CheckIcon, Search } from 'lucide-react-native';
+import Wrapper from '../../components/helper/Wrapper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import deviceManager from '../../modules/device-manager';
+
+
+export default function PickApps(){
+ 
+  const insets = useSafeAreaInsets();
+  const [permission,setPermission]=useState('')
+  const [error, setError] = useState('');
+  const [systemLoading,setSystemLoading]=useState(false)
+  const [selectedApps,setSelectedApps]=useState<Set<string>>(()=>new Set())
+  const [appData, setAppData]=useState<{packageName:string,name:string,usageMs:number,iconBase64:string}[]>([])
+  const [query,setQuery]=useState('')
+  const searchInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  const toggleApp=(packageName:string)=>{
+    setSelectedApps(current=>{
+      const next=new Set(current)
+      if(next.has(packageName))next.delete(packageName)
+        else next.add(packageName)
+
+      return next
+    })
+  }
+
+  const {width:screenWidth}=useWindowDimensions()
+  const collapseProgress = useSharedValue(0);
+  const scrollY=useSharedValue(0)
+  const isCollapsed = useSharedValue(false);
+
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      const y = event.contentOffset.y;
+      scrollY.value=y
+
+      if (y > 32 && !isCollapsed.value) {
+        isCollapsed.value = true;
+        collapseProgress.value = withTiming(1, {
+          duration: 360,
+          easing: Easing.out(Easing.cubic),
+        });
+      } else if (y < 8 && isCollapsed.value) {
+        isCollapsed.value = false;
+        collapseProgress.value = withTiming(0, {
+          duration: 360,
+          easing: Easing.out(Easing.cubic),
+        });
+      }
+    },
+  });
+
+  const searchBarAnimatedStyle = useAnimatedStyle(() => ({
+    width: interpolate(collapseProgress.value, [0, 1], [screenWidth - 40, 54]),
+  }));
+
+  const searchInputAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(collapseProgress.value, [0, 0.65, 1], [1, 0, 0]),
+  }));
+
+  const expandSearchBar = () => {
+    isCollapsed.value = false;
+    collapseProgress.value = withTiming(0, {
+      duration: 280,
+      easing: Easing.out(Easing.cubic),
+    });
+    searchInputRef.current?.focus();
+  };
+
+  const fixedTitleStyle=useAnimatedStyle(()=>({
+    opacity:interpolate(
+      scrollY.value,
+      [85,110],
+      [0,1],
+      Extrapolation.CLAMP
+    ),
+    transform:[{
+      translateY:interpolate(
+        scrollY.value,
+        [85,110],
+        [6,0],
+        Extrapolation.CLAMP
+      )
+    }]
+  }))
+  
+
+  //render the apps data with useEffect
+
+  useEffect(()=>{
+    const getDeviceAppData = async() => {
+
+      setSystemLoading(true)
+        try {
+          const accessAllowed= deviceManager.hasUsageAccess()
+
+          setPermission(accessAllowed?'Allowed':'Not Allowed')
+          
+          if(!accessAllowed){
+            await deviceManager.requestUsageAccess();
+            return;
+          }
+          const data=await deviceManager.getInstalledAppsUsageTime()
+          
+          console.log("Native result:",data)
+          setAppData(data)
+
+          setError('');
+        } catch (err) {
+          setError(String(err));
+        }finally{
+          setSystemLoading(false)
+        }
+      };
+
+    getDeviceAppData()
+  },[])
+
+  //filter the app according to the search
+   const filteredApps = appData.filter(app =>
+     app.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
+   );
+
+  return <Wrapper
+  renderOverlay={()=>(
+    <View style={[styles.topBar,{
+      top:insets.top+20
+    }]}>
+
+      <Animated.Text
+        numberOfLines={1}
+        style={[styles.fixedTitle,
+          {
+            left:insets.left+39
+          },fixedTitleStyle
+          ]}>
+          Select Apps
+      </Animated.Text>
+
+      <View style={styles.content}>
+
+
+        <Animated.View style={[styles.searchBar, searchBarAnimatedStyle]}>
+          <Animated.View style={[styles.searchInputWrap, searchInputAnimatedStyle]}>
+            <TextInput
+              ref={searchInputRef}
+              placeholder="Search apps..."
+              placeholderTextColor="#8b8178"
+              value={query}
+              onChangeText={setQuery}
+              returnKeyType="search"
+              style={styles.search}
+            />
+          </Animated.View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Focus app search"
+            onPress={expandSearchBar}
+            style={({ pressed }) => [styles.searchButton, pressed && styles.searchButtonPressed]}
+          >
+            <Search size={19} color="#8b8178" strokeWidth={2.4} />
+          </Pressable>
+        </Animated.View>
+
+      </View>
+    </View>
+  )}>
+    
+    <View 
+    style={{paddingTop:80,flex:1,backgroundColor:"#ffffff"}}>
+    <Animated.FlatList
+    onScroll={scrollHandler}
+    scrollEventThrottle={16}
+    style={styles.list}
+    data={filteredApps}
+    ListHeaderComponent={
+      <View
+      style={styles.topHeading}>
+        <Text style={styles.topText}>Select apps</Text>
+        <Text>{appData.length}</Text>
+      </View>
+    }
+    keyExtractor={item => item.packageName}
+    contentContainerStyle={styles.scrollContainer}
+    renderItem={({ item }) => {
+      const checked=selectedApps.has(item.packageName)
+      return(
+      <View style={styles.app}>
+        <Image source={{ uri: `data:image/png;base64,${item.iconBase64}` }} style={styles.image} />
+        <View style={styles.sideContent}>
+          <View
+            style={{flexDirection:'column',gap:4}}>
+            <Text style={styles.appName}>{item.name}</Text>
+            <Text style={styles.appTimer}>{item.usageMs}</Text>
+          </View>
+            <Pressable 
+            accessibilityRole='checkbox'
+            accessibilityState={{checked}}
+            style={[styles.checkBox,checked && styles.checkBoxChecked]}
+            onPress={()=>toggleApp(item.packageName)}>
+
+            {checked &&<CheckIcon size={17} color="#ffffff" strokeWidth={3} />}
+          </Pressable>
+          
+        </View>
+      </View>
+    )}}
+    
+    />
+    </View>
+  </Wrapper>
+}
+
+
+
+
+const styles=StyleSheet.create({
+  container:{
+    width:"100%",
+    flex:1,
+    justifyContent:'center',
+    position:'relative'
+  },
+  topBar:{
+    position: 'absolute',
+    left: '0%',
+    width:"100%",
+    paddingHorizontal:0,
+    height:60
+  },
+  content:{
+    flexDirection:'row',
+    paddingHorizontal:20,
+    justifyContent:'flex-end',
+    alignItems:'center'
+  },
+  fixedTitle:{
+    position:"absolute",
+    top:18,
+    fontSize:20,
+    fontWeight:'500',
+    color:'#24201d',
+  },
+  scrollContainer:{
+    padding:24,
+    paddingTop:0,
+    flexGrow:1
+  },
+  list:{
+    flex:1,
+    backgroundColor:'#ffffff',
+  },
+  searchBar:{
+    height:56,
+    flexDirection:'row',
+    alignItems:'center',
+    paddingHorizontal:16,
+    borderRadius:28,
+    borderWidth:1,
+    borderColor:'#e7e0d7',
+    backgroundColor:'#fffdf9',
+    elevation:3,
+    shadowColor:'#342a20',
+    shadowOffset:{ width:0, height:3 },
+    shadowOpacity:0.12,
+    shadowRadius:8,
+  },
+  search:{
+    flex:1,
+    height:'100%',
+    paddingHorizontal:4,
+    color:'#24201d',
+    fontSize:15,
+  },
+  searchInputWrap:{
+    flex:1,
+    height:'100%',
+    overflow:'hidden',
+  },
+  searchButton:{
+    width:40,
+    height:40,
+    borderRadius:20,
+    alignItems:'center',
+    justifyContent:'center',
+    backgroundColor:'#4146df',
+  },
+  searchButtonPressed:{
+    opacity:0.75,
+  },
+appList:{
+  flex:1,
+  flexDirection:'column',
+  paddingVertical:10
+},
+topHeading:{
+  paddingVertical:10,
+  paddingHorizontal:15,
+  marginBottom:0,
+  flexDirection:'row',
+  alignItems:"center",
+  justifyContent:"space-between"
+},
+topText:{
+  fontSize:20,
+  fontWeight:'500',
+  color:'#24201d',
+},
+app:{
+  flexDirection:"row",
+  alignItems:'center',
+  borderRadius:20,
+  borderWidth:1,
+  borderColor:'#e9e2d9',
+  backgroundColor:'#fffdf9',
+  marginVertical:8,
+  paddingVertical:13,
+  paddingHorizontal:15,
+  elevation:2,
+  shadowColor:'#342a20',
+  shadowOffset:{ width:0, height:2 },
+  shadowOpacity:0.07,
+  shadowRadius:6,
+  gap:14,
+},
+image:{
+  width:40,
+  height:40,
+  borderRadius:10,
+  borderWidth:1,
+  borderColor:'#eee8df',
+  backgroundColor:'#f2eee8',
+},
+appName:{
+  fontSize:15,
+  fontWeight:'600',
+  color:'#24201d',
+},
+appTimer:{
+  fontSize:12,
+  fontWeight:'500',
+  color:'#756b63',
+},
+sideContent:{
+  flexDirection:'row',
+  alignItems:"center",
+  justifyContent:"space-between",
+  flex:1
+  
+
+},
+checkBox:{
+  width:30,
+  height:30,
+  borderRadius:20,
+  alignItems:'center',
+  justifyContent:'center',
+  backgroundColor:'#ffffff',
+  borderWidth:1,
+  borderColor:"#e1e3e3"
+},
+checkBoxChecked:{
+  backgroundColor:"green"
+},
+text:{
+  color:'#24201d',
+  fontSize:12,
+}
+})
