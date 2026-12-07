@@ -13,6 +13,11 @@ import { CheckIcon, Search } from 'lucide-react-native';
 import Wrapper from '../../components/helper/Wrapper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import deviceManager from '../../modules/device-manager';
+import {
+  loadSelectedAppPackageNames,
+  saveSelectedAppPackageNames,
+} from '../../services/selectedAppsStorage';
+import { TimeConvert } from '../../helper/TimeConvert';
 
 
 export default function PickApps(){
@@ -21,12 +26,19 @@ export default function PickApps(){
   const [permission,setPermission]=useState('')
   const [error, setError] = useState('');
   const [systemLoading,setSystemLoading]=useState(false)
+
+  //state for the getting the apps id according to the selection
   const [selectedApps,setSelectedApps]=useState<Set<string>>(()=>new Set())
+  const [selectedAppsReady,setSelectedAppsReady]=useState(false)
+
+
   const [appData, setAppData]=useState<{packageName:string,name:string,usageMs:number,iconBase64:string}[]>([])
   const [query,setQuery]=useState('')
   const searchInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const toggleApp=(packageName:string)=>{
+    if (!selectedAppsReady) return;
+
     setSelectedApps(current=>{
       const next=new Set(current)
       if(next.has(packageName))next.delete(packageName)
@@ -36,6 +48,8 @@ export default function PickApps(){
     })
   }
 
+
+  //for scroll animation
   const {width:screenWidth}=useWindowDimensions()
   const collapseProgress = useSharedValue(0);
   const scrollY=useSharedValue(0)
@@ -99,6 +113,33 @@ export default function PickApps(){
 
   //render the apps data with useEffect
 
+  useEffect(() => {
+    let isMounted = true;
+
+    //load the asyncstorage for getting the data
+
+    loadSelectedAppPackageNames()
+      .then(savedPackageNames => {
+        if (isMounted) setSelectedApps(savedPackageNames);
+      })
+      .catch(err => {
+        if (isMounted) setError(String(err));
+      })
+      .finally(() => {
+        if (isMounted) setSelectedAppsReady(true);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedAppsReady) return;
+
+    saveSelectedAppPackageNames(selectedApps).catch(err => setError(String(err)));
+  }, [selectedApps, selectedAppsReady]);
+
   useEffect(()=>{
     const getDeviceAppData = async() => {
 
@@ -115,7 +156,7 @@ export default function PickApps(){
           const data=await deviceManager.getInstalledAppsUsageTime()
           
           console.log("Native result:",data)
-          setAppData(data)
+          setAppData([...data].sort((a, b) => b.usageMs - a.usageMs))
 
           setError('');
         } catch (err) {
@@ -133,8 +174,11 @@ export default function PickApps(){
      app.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
    );
 
-  return <Wrapper
-  renderOverlay={()=>(
+  return (
+  <Wrapper
+
+    //search bar
+    renderOverlay={()=>(
     <View style={[styles.topBar,{
       top:insets.top+20
     }]}>
@@ -178,24 +222,35 @@ export default function PickApps(){
     </View>
   )}>
     
+    {/* Container */}
     <View 
     style={{paddingTop:80,flex:1,backgroundColor:"#ffffff"}}>
+
+    {/* FlatList for scroll and dynamic Ui */}
     <Animated.FlatList
     onScroll={scrollHandler}
     scrollEventThrottle={16}
     style={styles.list}
     data={filteredApps}
+
+    //header tab
     ListHeaderComponent={
       <View
       style={styles.topHeading}>
-        <Text style={styles.topText}>Select apps</Text>
-        <Text>{appData.length}</Text>
+        <Text style={styles.topText}>
+          Select apps
+        </Text>
+        <Text>
+          {selectedApps.size===0?appData.length:selectedApps.size}
+        </Text>
       </View>
     }
+
     keyExtractor={item => item.packageName}
     contentContainerStyle={styles.scrollContainer}
     renderItem={({ item }) => {
       const checked=selectedApps.has(item.packageName)
+  
       return(
       <View style={styles.app}>
         <Image source={{ uri: `data:image/png;base64,${item.iconBase64}` }} style={styles.image} />
@@ -203,12 +258,13 @@ export default function PickApps(){
           <View
             style={{flexDirection:'column',gap:4}}>
             <Text style={styles.appName}>{item.name}</Text>
-            <Text style={styles.appTimer}>{item.usageMs}</Text>
+            <Text style={styles.appTimer}>{TimeConvert(item.usageMs)}</Text>
           </View>
             <Pressable 
             accessibilityRole='checkbox'
-            accessibilityState={{checked}}
+            accessibilityState={{checked, disabled: !selectedAppsReady}}
             style={[styles.checkBox,checked && styles.checkBoxChecked]}
+            disabled={!selectedAppsReady}
             onPress={()=>toggleApp(item.packageName)}>
 
             {checked &&<CheckIcon size={17} color="#ffffff" strokeWidth={3} />}
@@ -221,6 +277,7 @@ export default function PickApps(){
     />
     </View>
   </Wrapper>
+  )
 }
 
 
