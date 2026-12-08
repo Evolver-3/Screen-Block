@@ -1,93 +1,91 @@
 import { View, Text, StyleSheet, Modal, Pressable } from 'react-native'
-import React,{useState, useRef, ComponentRef} from 'react'
-import { initial } from '../../data';
+import {useState, useEffect, useRef, ComponentRef, Dispatch, SetStateAction} from 'react'
 import { BlurTargetView, } from 'expo-blur';
 import { GlassSurface } from '../helper/GlassSurface';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const ModalAnimate = ({visible,onRequestClose}:{visible:boolean,onRequestClose:()=>void}) => {
+const ModalAnimate = (
+  {visible,onRequestClose,app,onSave}:{visible:boolean,onRequestClose:()=>void,app:AppUsage[number]|null,onSave:(packageName:string,timeMs:number)=>void}) => {
+
+
   const targetRef=useRef<ComponentRef<typeof BlurTargetView>>(null)
   const insets=useSafeAreaInsets()
 
   //state for the data
-  const [app, setApp] = useState(initial[0]);
-  const [minutes, setMinutes] = useState(90);
-  const [mode, setMode] = useState('Overlay');
+  const [minutes, setMinutes] = useState(0);
+
   return (
       <Modal
-            visible={visible}
-            transparent={true}
-            animationType="slide"
-            onRequestClose={onRequestClose}>
+        visible={visible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={onRequestClose}>
 
-              <View style={styles.root}>
-                <Pressable 
-                style={StyleSheet.absoluteFill}
-                onPress={onRequestClose}
-                />
+        <View 
+          style={styles.root}>
+          <Pressable 
+            style={StyleSheet.absoluteFill}
+            onPress={onRequestClose}
+          />
               
-              <GlassSurface
-              circle={false}
-              height={440}
-              blurTarget={targetRef}
-              radius={20}
-              intensity={90}
-              shadow={400}
-              frosted={true}
-              style={{paddingBottom:Math.max(insets.bottom, 16)}}>
-                <View style={styles.editor}>
-            <Text style={styles.editorTitle}>{app.name}</Text>
-            <Text style={styles.editorUsage}>Used {app.used} today</Text>
-    
-            <Text style={styles.sectionTitle}>Daily limit</Text>
-            <View style={styles.minuteSelector}>
-              <Pressable onPress={() => setMinutes(Math.max(15, minutes - 15))}>
-                <Text style={styles.minuteAdjustment}>−</Text>
-              </Pressable>
-              <Text style={styles.selectedLimit}>
-                {Math.floor(minutes / 60)}h {minutes % 60 ? `${minutes % 60}m` : ''}
+          <GlassSurface
+            circle={false}
+            height={280}
+            blurTarget={targetRef}
+            radius={20}
+            intensity={90}
+            shadow={400}
+            frosted={true}
+            style={{
+              paddingBottom:Math.max(insets.bottom, 2)
+            }}>
+
+            <View 
+              style={styles.editor}>
+              <Text
+                style={styles.editorTitle}>
+                  {app?.name}
               </Text>
-              <Pressable onPress={() => setMinutes(minutes + 15)}>
-                <Text style={styles.minuteAdjustment}>＋</Text>
-              </Pressable>
-            </View>
-    
-            <View style={styles.presets}>
-              {[30, 60, 90, 120].map(m => (
+
+              <Text
+                style={styles.sectionTitle}>
+                  Daily limit
+              </Text>
+              
+              {/* Time selection */}
+              <View 
+                style={styles.minuteSelector}>
+                
                 <Pressable
-                  key={m}
-                  onPress={() => setMinutes(m)}
-                  style={[
-                    styles.preset,
-                    minutes === m && styles.selectedPreset,
-                  ]}>
+                  onPress={() => setMinutes(Math.max(15, minutes - 15))}
+                >
                   <Text
-                    style={[
-                      styles.presetText,
-                      minutes === m && styles.selectedPresetText,
-                    ]}>
-                    {m < 60 ? `${m}m` : `${m / 60}h${m % 60 ? ' 30m' : ''}`}
+                    style={styles.minuteAdjustment}>
+                      −
                   </Text>
                 </Pressable>
-              ))}
-            </View>
-    
-            <Text style={styles.modeTitle}>When time is up</Text>
-            <View style={styles.modeSelector}>
-              {['Overlay', 'Nudge'].map(m => (
+              
+                <Text
+                  style={styles.selectedLimit}>
+                    {Math.floor(minutes / 60)}h {minutes % 60 ? `${minutes % 60}m` : ''}
+                </Text>
+              
                 <Pressable
-                  key={m}
-                  onPress={() => setMode(m)}
-                  style={[
-                    styles.modeOption,
-                    mode === m && styles.selectedModeOption,
-                  ]}>
-                  <Text style={styles.modeText}>{m}</Text>
+                  onPress={() => setMinutes(minutes + 15)}>
+                  
+                  <Text
+                    style={styles.minuteAdjustment}>
+                      ＋
+                  </Text>
                 </Pressable>
-              ))}
-            </View>
+              </View>
+
     
-            <Pressable style={styles.saveButton}>
+            <Pressable style={styles.saveButton}
+            onPress={()=>{
+              if(!app)return;
+              onSave(app.packageName,minutes *60_000)
+            }}>
               <Text style={styles.saveButtonText}>Save limit</Text>
             </Pressable>
               </View>
