@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type ComponentRef } from 'react';
+import { useState, useEffect, useRef, useCallback, type ComponentRef } from 'react';
 import { View, Text, Pressable, StyleSheet, TextInput, Image, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
@@ -17,7 +17,8 @@ import {
   loadSelectedAppPackageNames,
   saveSelectedAppPackageNames,
 } from '../../services/selectedAppsStorage';
-import { TimeConvert } from '../../helper/TimeConvert';
+import AppListShimmer from '../../components/helper/AppListShimmer';
+import { useFocusEffect } from 'expo-router';
 
 
 export default function PickApps(){
@@ -25,7 +26,7 @@ export default function PickApps(){
   const insets = useSafeAreaInsets();
   const [permission,setPermission]=useState('')
   const [error, setError] = useState('');
-  const [systemLoading,setSystemLoading]=useState(false)
+  const [systemLoading,setSystemLoading]=useState(true)
 
   //state for the getting the apps id according to the selection
   const [selectedApps,setSelectedApps]=useState<Set<string>>(()=>new Set())
@@ -113,26 +114,27 @@ export default function PickApps(){
 
   //render the apps data with useEffect
 
-  useEffect(() => {
-    let isMounted = true;
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
+      setSelectedAppsReady(false);
 
-    //load the asyncstorage for getting the data
+      loadSelectedAppPackageNames()
+        .then(savedPackageNames => {
+          if (isActive) setSelectedApps(savedPackageNames);
+        })
+        .catch(err => {
+          if (isActive) setError(String(err));
+        })
+        .finally(() => {
+          if (isActive) setSelectedAppsReady(true);
+        });
 
-    loadSelectedAppPackageNames()
-      .then(savedPackageNames => {
-        if (isMounted) setSelectedApps(savedPackageNames);
-      })
-      .catch(err => {
-        if (isMounted) setError(String(err));
-      })
-      .finally(() => {
-        if (isMounted) setSelectedAppsReady(true);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+      return () => {
+        isActive = false;
+      };
+    }, []),
+  );
 
   useEffect(() => {
     if (!selectedAppsReady) return;
@@ -190,7 +192,7 @@ export default function PickApps(){
             left:insets.left+39
           },fixedTitleStyle
           ]}>
-          Select Apps
+          Select apps
       </Animated.Text>
 
       <View style={styles.content}>
@@ -232,6 +234,9 @@ export default function PickApps(){
     scrollEventThrottle={16}
     style={styles.list}
     data={filteredApps}
+    numColumns={2}
+    columnWrapperStyle={styles.gridRow}
+    extraData={selectedApps}
 
     //header tab
     ListHeaderComponent={
@@ -248,31 +253,36 @@ export default function PickApps(){
 
     keyExtractor={item => item.packageName}
     contentContainerStyle={styles.scrollContainer}
+    ListEmptyComponent={systemLoading ? <AppListShimmer variant="pick" /> : undefined}
     renderItem={({ item }) => {
       const checked=selectedApps.has(item.packageName)
   
       return(
-      <View style={styles.app}>
-        <Image source={{ uri: `data:image/png;base64,${item.iconBase64}` }} style={styles.image} />
-        <View style={styles.sideContent}>
-          <View
-            style={{flexDirection:'column',gap:4}}>
-            <Text style={styles.appName}>{item.name}</Text>
-            <Text style={styles.appTimer}>{TimeConvert(item.usageMs)}</Text>
-          </View>
-            <Pressable 
-            accessibilityRole='checkbox'
-            accessibilityState={{checked, disabled: !selectedAppsReady}}
-            style={[styles.checkBox,checked && styles.checkBoxChecked]}
-            disabled={!selectedAppsReady}
-            onPress={()=>toggleApp(item.packageName)}>
+        <Pressable 
+        accessibilityRole='checkbox'
+                accessibilityState={{checked, disabled: !selectedAppsReady}}
+                style={[styles.appTile,checked && styles.appTileSelected]}
+                disabled={!selectedAppsReady}
+                onPress={()=>toggleApp(item.packageName)}>
+          <View 
+            style={styles.tileTop}>
+            <Image
+              source={{ uri: `data:image/png;base64,${item.iconBase64}` }} 
+              style={styles.image} />
 
-            {checked &&<CheckIcon size={17} color="#ffffff" strokeWidth={3} />}
-          </Pressable>
-          
-        </View>
-      </View>
-    )}}
+            <View
+              style={[styles.checkBox,checked && styles.checkBoxChecked]}>
+                {checked &&<CheckIcon size={17} color="#ffffff" strokeWidth={3} />}
+            </View>
+          </View>
+            
+          <Text 
+            style={styles.appName}>
+            {item.name}
+          </Text>
+        </Pressable>
+        
+      )}}
     
     />
     </View>
@@ -284,12 +294,29 @@ export default function PickApps(){
 
 
 const styles=StyleSheet.create({
-  container:{
-    width:"100%",
-    flex:1,
-    justifyContent:'center',
-    position:'relative'
-  },
+gridRow: {
+  justifyContent: 'space-between',
+  marginBottom: 12,
+},
+appTile: {
+  width: '48%',
+  height: 142,
+  justifyContent: 'space-between',
+  padding: 14,
+  borderRadius: 20,
+  borderWidth: 1,
+  borderColor: '#e9e2d9',
+  backgroundColor: '#fffdf9',
+},
+appTileSelected: {
+  borderColor: '#4545e8',
+},
+tileTop: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+},
+
   topBar:{
     position: 'absolute',
     left: '0%',
