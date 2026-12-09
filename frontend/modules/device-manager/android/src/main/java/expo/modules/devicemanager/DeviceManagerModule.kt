@@ -15,7 +15,6 @@ import android.provider.Settings
 import android.util.Base64
 import android.app.usage.UsageStatsManager
 import java.io.ByteArrayOutputStream
-import java.util.Calendar
 
 class DeviceManagerModule : Module() {
 
@@ -39,6 +38,12 @@ class DeviceManagerModule : Module() {
 
         //kotlin file name that can be imported for uses
         Name("DeviceManager")
+
+        OnCreate {
+            appContext.reactContext?.let { context ->
+                UsageLimitService.startIfConfigured(context)
+            }
+        }
 
         AsyncFunction("requestUsageAccess") {
             
@@ -98,12 +103,7 @@ class DeviceManagerModule : Module() {
                 Context.USAGE_STATS_SERVICE
             )  as? UsageStatsManager ?: throw IllegalStateException(" Usage stats services unavailable")
             
-            val startTime=Calendar.getInstance().apply{
-                set(Calendar.HOUR_OF_DAY,0)
-                set(Calendar.MINUTE,0)
-                set(Calendar.SECOND,0)
-                set(Calendar.MILLISECOND,0)
-            }.timeInMillis
+            val startTime=startOfTodayMillis()
             
             val endTime=System.currentTimeMillis()
             
@@ -149,8 +149,40 @@ class DeviceManagerModule : Module() {
                     else -> "other"
                 }
             )
-      }
+            }
             apps
         }
+        
+        AsyncFunction("saveAppLimit"){
+            packageName:String,
+            limitMs:Double->
+            
+            val context=appContext.reactContext?:throw IllegalStateException("React context unavailable")
+            if (packageName.isBlank() || !limitMs.isFinite() || limitMs <= 0.0) {
+                throw IllegalArgumentException("A package name and positive limit are required")
+            }
+
+            val limits = context.getSharedPreferences("screenblock_limits", Context.MODE_PRIVATE)
+            val saved = limits.edit().putLong(packageName, limitMs.toLong()).commit()
+            if (!saved) throw IllegalStateException("Could not save the app limit")
+
+            UsageLimitService.start(context)
+        }
+
+        AsyncFunction("removeAppLimit") { packageName: String ->
+            val context = appContext.reactContext
+                ?: throw IllegalStateException("React context unavailable")
+            val limits = context.getSharedPreferences("screenblock_limits", Context.MODE_PRIVATE)
+            val removed = limits.edit().remove(packageName).commit()
+            if (!removed) throw IllegalStateException("Could not remove the app limit")
+            UsageLimitService.cancelLimitNotification(context, packageName)
+
+            if (limits.all.isEmpty()) {
+                UsageLimitService.stop(context)
+            } else {
+                UsageLimitService.start(context)
+            }
+        }
+        
     }
 }

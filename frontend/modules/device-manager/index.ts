@@ -12,6 +12,8 @@ interface DeviceManagerModule {
   requestUsageAccess(): Promise<void>;
   hasUsageAccess(): boolean;
   getInstalledAppsUsageTime():Promise<AppUsageProps[]>
+  saveAppLimit(packageName:string, limitMs:number):Promise<void>
+  removeAppLimit(packageName:string):Promise<void>
 }
 
 const nativeDeviceManager =
@@ -43,9 +45,25 @@ const deviceManager = {
         'DeviceManager did not return an app list. Rebuild and reinstall the Android app.'
       );
     }
-
     return apps;
-  }
+  },
+  
+  saveAppLimit:async(packageName:string,limitMs:number)=>{
+
+      if(!nativeDeviceManager){
+        throw new Error('App limits are only available in the Android app.')
+      }
+            
+      await nativeDeviceManager.saveAppLimit(packageName,limitMs)
+    },
+
+  removeAppLimit:async(packageName:string)=>{
+    if(!nativeDeviceManager){
+      throw new Error('App limits are only available in the Android app.')
+    }
+
+    await nativeDeviceManager.removeAppLimit(packageName)
+  },
 };
 
 export default deviceManager;
