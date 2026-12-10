@@ -19,6 +19,7 @@ import {
 } from '../../services/selectedAppsStorage';
 import AppListShimmer from '../../components/helper/AppListShimmer';
 import { useFocusEffect } from 'expo-router';
+import { useTheme } from '../../hooks/useTheme';
 
 
 export default function PickApps(){
@@ -176,6 +177,8 @@ export default function PickApps(){
      app.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
    );
 
+   const {colors}=useTheme()
+
   return (
   <Wrapper
 
@@ -189,7 +192,8 @@ export default function PickApps(){
         numberOfLines={1}
         style={[styles.fixedTitle,
           {
-            left:insets.left+39
+            left:insets.left+39,
+            color:colors.headText
           },fixedTitleStyle
           ]}>
           Select apps
@@ -197,8 +201,11 @@ export default function PickApps(){
 
       <View style={styles.content}>
 
-
-        <Animated.View style={[styles.searchBar, searchBarAnimatedStyle]}>
+          {/*Search bar*/}
+        <Animated.View style={[styles.searchBar, searchBarAnimatedStyle,{
+          backgroundColor:colors.cardColor,
+          borderColor:colors.borderNew
+        }]}>
           <Animated.View style={[styles.searchInputWrap, searchInputAnimatedStyle]}>
             <TextInput
               ref={searchInputRef}
@@ -207,7 +214,11 @@ export default function PickApps(){
               value={query}
               onChangeText={setQuery}
               returnKeyType="search"
-              style={styles.search}
+              style={[styles.search,
+                {
+                  color:colors.text
+                }
+              ]}
             />
           </Animated.View>
           <Pressable
@@ -216,7 +227,7 @@ export default function PickApps(){
             onPress={expandSearchBar}
             style={({ pressed }) => [styles.searchButton, pressed && styles.searchButtonPressed]}
           >
-            <Search size={19} color="#8b8178" strokeWidth={2.4} />
+            <Search size={19} color={colors.iconBg} strokeWidth={2.4} />
           </Pressable>
         </Animated.View>
 
@@ -226,13 +237,12 @@ export default function PickApps(){
     
     {/* Container */}
     <View 
-    style={{paddingTop:80,flex:1,backgroundColor:"#ffffff"}}>
+    style={{paddingTop:80,flex:1,backgroundColor:colors.background}}>
 
     {/* FlatList for scroll and dynamic Ui */}
     <Animated.FlatList
     onScroll={scrollHandler}
     scrollEventThrottle={16}
-    style={styles.list}
     data={filteredApps}
     numColumns={2}
     columnWrapperStyle={styles.gridRow}
@@ -240,15 +250,20 @@ export default function PickApps(){
 
     //header tab
     ListHeaderComponent={
+      query.length !==0 ?(
       <View
       style={styles.topHeading}>
-        <Text style={styles.topText}>
+        <Text
+         style={[styles.topText,{color:colors.headText}]}>Finding....</Text>
+      </View>):(<View
+      style={styles.topHeading}>
+        <Text style={[styles.topText,{color:colors.headText}]}>
           Select apps
         </Text>
-        <Text>
+        <Text style={[styles.sideText,{color:colors.headText}]}>
           {selectedApps.size===0?appData.length:selectedApps.size}
         </Text>
-      </View>
+      </View>)
     }
 
     keyExtractor={item => item.packageName}
@@ -261,23 +276,31 @@ export default function PickApps(){
         <Pressable 
         accessibilityRole='checkbox'
                 accessibilityState={{checked, disabled: !selectedAppsReady}}
-                style={[styles.appTile,checked && styles.appTileSelected]}
+                style={[styles.appTile,checked && styles.appTileSelected,{
+                  backgroundColor:colors.cardColor,
+                  borderColor:colors.border
+                }]}
                 disabled={!selectedAppsReady}
                 onPress={()=>toggleApp(item.packageName)}>
           <View 
             style={styles.tileTop}>
             <Image
               source={{ uri: `data:image/png;base64,${item.iconBase64}` }} 
-              style={styles.image} />
+              style={[styles.image,{
+                borderColor:colors.border
+              }]} />
 
             <View
-              style={[styles.checkBox,checked && styles.checkBoxChecked]}>
-                {checked &&<CheckIcon size={17} color="#ffffff" strokeWidth={3} />}
+              style={[styles.checkBox,{
+                backgroundColor:checked?"green":colors.smallBg,
+                borderColor:colors.border
+              }]}>
+                {checked &&<CheckIcon size={17} color={colors.smallBg} strokeWidth={3} />}
             </View>
           </View>
             
           <Text 
-            style={styles.appName}>
+            style={[styles.appName,{color:colors.text}]}>
             {item.name}
           </Text>
         </Pressable>
@@ -300,13 +323,11 @@ gridRow: {
 },
 appTile: {
   width: '48%',
-  height: 142,
+  height: 122,
   justifyContent: 'space-between',
   padding: 14,
   borderRadius: 20,
-  borderWidth: 1,
-  borderColor: '#e9e2d9',
-  backgroundColor: '#fffdf9',
+  borderWidth: 1
 },
 appTileSelected: {
   borderColor: '#4545e8',
@@ -334,17 +355,12 @@ tileTop: {
     position:"absolute",
     top:18,
     fontSize:20,
-    fontWeight:'500',
-    color:'#24201d',
+    fontWeight:'500'
   },
   scrollContainer:{
     padding:24,
     paddingTop:0,
     flexGrow:1
-  },
-  list:{
-    flex:1,
-    backgroundColor:'#ffffff',
   },
   searchBar:{
     height:56,
@@ -353,8 +369,6 @@ tileTop: {
     paddingHorizontal:16,
     borderRadius:28,
     borderWidth:1,
-    borderColor:'#e7e0d7',
-    backgroundColor:'#fffdf9',
     elevation:3,
     shadowColor:'#342a20',
     shadowOffset:{ width:0, height:3 },
@@ -365,7 +379,6 @@ tileTop: {
     flex:1,
     height:'100%',
     paddingHorizontal:4,
-    color:'#24201d',
     fontSize:15,
   },
   searchInputWrap:{
@@ -378,8 +391,7 @@ tileTop: {
     height:40,
     borderRadius:20,
     alignItems:'center',
-    justifyContent:'center',
-    backgroundColor:'#4146df',
+    justifyContent:'center'
   },
   searchButtonPressed:{
     opacity:0.75,
@@ -394,13 +406,16 @@ topHeading:{
   paddingHorizontal:15,
   marginBottom:0,
   flexDirection:'row',
-  alignItems:"center",
+  alignItems:"baseline",
   justifyContent:"space-between"
 },
 topText:{
   fontSize:20,
-  fontWeight:'500',
-  color:'#24201d',
+  fontWeight:500
+},
+sideText:{
+  fontSize:14,
+  fontWeight:300
 },
 app:{
   flexDirection:"row",
@@ -423,14 +438,11 @@ image:{
   width:40,
   height:40,
   borderRadius:10,
-  borderWidth:1,
-  borderColor:'#eee8df',
-  backgroundColor:'#f2eee8',
+  borderWidth:1
 },
 appName:{
   fontSize:15,
-  fontWeight:'600',
-  color:'#24201d',
+  fontWeight:'600'
 },
 appTimer:{
   fontSize:12,
@@ -442,8 +454,6 @@ sideContent:{
   alignItems:"center",
   justifyContent:"space-between",
   flex:1
-  
-
 },
 checkBox:{
   width:30,
@@ -451,12 +461,7 @@ checkBox:{
   borderRadius:20,
   alignItems:'center',
   justifyContent:'center',
-  backgroundColor:'#ffffff',
-  borderWidth:1,
-  borderColor:"#e1e3e3"
-},
-checkBoxChecked:{
-  backgroundColor:"green"
+  borderWidth:1
 },
 text:{
   color:'#24201d',

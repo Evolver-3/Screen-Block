@@ -2,6 +2,7 @@ import { View, StyleSheet } from 'react-native';
 import type {  ViewStyle } from 'react-native';
 import { BlurView} from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../../hooks/useTheme';
 
 const RIM = 0.5;
 
@@ -9,7 +10,7 @@ export function GlassSurface(props: GlassProps) {
 
   const { 
     blurTarget,
-    intensity = 50,
+    intensity = 10,
     shadow=6,
     style,
     contentStyle,
@@ -20,7 +21,7 @@ export function GlassSurface(props: GlassProps) {
   // Shape-specific sizing
   const shape: ViewStyle = props.circle
     ? { 
-      width: props.size,
+      width: props.size ?? "100%",
       height: props.size, 
       borderRadius: props.size / 2 
       }
@@ -32,6 +33,7 @@ export function GlassSurface(props: GlassProps) {
 
   const outerRadius = shape.borderRadius as number;
   const innerRadius = Math.max(outerRadius - RIM, 0);
+  const {isDark}=useTheme()
 
   return (
 
@@ -39,9 +41,9 @@ export function GlassSurface(props: GlassProps) {
 
     <LinearGradient
       colors={[
-        'rgba(255,255,255,0.95)',
-        'rgba(255,255,255,0.08)',
-        'rgba(255,255,255,0.45)',
+        isDark?"rgba(0,0,0,0.1)":'rgba(255,255,255,0.95)',
+        isDark?"rgba(0,0,0,0.9)":'rgba(255,255,255,0.08)',
+        isDark?"rgba(0,0,0,0.4)":'rgba(255,255,255,0.45)',
       ]}
       locations={[0, 0.5, 1]}
       start={{ x: 0, y: 0 }}
@@ -68,7 +70,7 @@ export function GlassSurface(props: GlassProps) {
           style={[
             StyleSheet.absoluteFill,
             {
-              backgroundColor:'rgba(255,255,255,0.22)'
+              backgroundColor:isDark?"rgba(0,0,0,0.22)":'rgba(255,255,255,0.22)'
             }
           ]}/>
         )}
@@ -77,7 +79,10 @@ export function GlassSurface(props: GlassProps) {
         {/* Diagonal sheen */}
         <LinearGradient
           pointerEvents="none"
-          colors={['rgba(255,255,255,0.35)', 'rgba(255,255,255,0.05)']}
+          colors={[
+            isDark?"rgba(0,0,0,0.05)":'rgba(255,255,255,0.05)',
+            isDark?"rgba(0,0,0,0.05)":'rgba(255,255,255,0.05)'
+          ]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFill}
@@ -95,14 +100,14 @@ export function GlassSurface(props: GlassProps) {
                   offsetX: shadow,
                   offsetY: shadow,
                   blurRadius: shadow *2.3,
-                  color: 'rgba(255,255,255,0.55)',
+                  color: isDark?'rgba(0,0,0,0.01)':'rgba(255,255,255,0.55)',
                   inset: true,
                 },
                 {
                   offsetX: -shadow,
                   offsetY: -shadow,
                   blurRadius: shadow *2.3,
-                  color: 'rgba(30,40,120,0.25)',
+                  color: isDark?'rgba(255,255,255,0.25)':'rgba(30,40,120,0.25)',
                   inset: true,
                 },
               ],

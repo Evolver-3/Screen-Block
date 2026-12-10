@@ -85,6 +85,10 @@ export default function Limits() {
       'screenblock:app-limits',
       JSON.stringify(nextLimits)
     )
+
+    // now save the value on deviceManger so the native can reach the chosen values
+
+    await deviceManager.saveAppLimit(packageName,limitMs)
     setTabOpen(false)
   }
 
@@ -108,6 +112,7 @@ export default function Limits() {
       await Promise.all([
         saveSelectedAppPackageNames(nextSelectedNames),
         AsyncStorage.setItem('screenblock:app-limits', JSON.stringify(nextLimits)),
+        deviceManager.removeAppLimit(packageName),
       ]);
 
       setSelectedApps(current =>

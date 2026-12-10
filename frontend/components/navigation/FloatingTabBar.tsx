@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -17,6 +17,10 @@ type FloatingTabBarProps = BottomTabBarProps & {
   activeTarget: TabBlurTargetRef | null;
 };
 
+type ExpoTabOptions = BottomTabBarProps['descriptors'][string]['options'] & {
+  href?: string | null;
+};
+
 const BAR_HEIGHT = 64;
 const SIDE_GAP = 16;
 
@@ -31,15 +35,25 @@ export default function FloatingTabBar({
 
   const {isDark}=useTheme()
   const [barWidth, setBarWidth] = useState(0);
-  const translateX = useRef(new Animated.Value(0)).current;
-  const routeCount = state.routes.length;
+  const [translateX] = useState(() => new Animated.Value(0));
+  const getOptions = (routeKey: string) =>
+    descriptors[routeKey].options as ExpoTabOptions;
+  const visibleRoutes = state.routes.filter(
+    (route) => getOptions(route.key).href !== null,
+  );
+  const focusedRoute = state.routes[state.index];
+  const focusedOptions = focusedRoute ? getOptions(focusedRoute.key) : null;
+  const activeVisibleIndex = focusedRoute
+    ? visibleRoutes.findIndex((route) => route.key === focusedRoute.key)
+    : -1;
+  const routeCount = visibleRoutes.length;
   const itemWidth = routeCount > 0 ? barWidth / routeCount : 0;
 
   useEffect(() => {
-    if (!itemWidth) return;
+    if (!itemWidth || activeVisibleIndex < 0) return;
 
     const movement = Animated.timing(translateX, {
-      toValue: state.index * itemWidth,
+      toValue: activeVisibleIndex * itemWidth,
       duration: 280,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
@@ -47,12 +61,15 @@ export default function FloatingTabBar({
 
     movement.start();
     return () => movement.stop();
-  }, [itemWidth, state.index, translateX]);
+  }, [activeVisibleIndex, itemWidth, translateX]);
 
   const handleLayout = (event: LayoutChangeEvent) => {
     setBarWidth(event.nativeEvent.layout.width);
   };
 
+  if (!focusedOptions || focusedOptions.href === null) return null;
+
+  const {colors}=useTheme()
   return (
     <View
       onLayout={handleLayout}
@@ -67,7 +84,7 @@ export default function FloatingTabBar({
           width={barWidth}
           height={BAR_HEIGHT}
           radius={BAR_HEIGHT / 2}
-          intensity={30}
+          intensity={20}
           shadow={3}
           style={StyleSheet.absoluteFill}
         />
@@ -81,7 +98,7 @@ export default function FloatingTabBar({
           style={[
             styles.selectedPill,
             {
-              backgroundColor: isDark?'rgba(255,255,255,0.8)':'rgba(255,255,255,0.4)',
+              backgroundColor:colors.card,
               width: Math.max(itemWidth - 8, 0),
               transform: [{ translateX }],
             },
@@ -89,15 +106,15 @@ export default function FloatingTabBar({
         />
       )}
 
-      {state.routes.map((route, index) => {
-        const focused = state.index === index;
-        const options = descriptors[route.key].options;
+      {visibleRoutes.map((route) => {
+        const focused = focusedRoute?.key === route.key;
+        const options = getOptions(route.key);
         const color = focused ? '#17171b' : '#55545d';
         const label =
           typeof options.tabBarLabel === 'string'
             ? options.tabBarLabel
             : options.title ?? route.name;
-        const icon = options.tabBarIcon?.({ focused, color, size: 20 });
+        const icon = options.tabBarIcon?.({ focused, color:colors.text, size: 20 });
 
         const onPress = () => {
           const event = emitter.emit({
@@ -126,7 +143,7 @@ export default function FloatingTabBar({
           >
             <View style={styles.itemContent}>
               {icon}
-              <Text numberOfLines={1} style={[styles.label, { color }]}>
+              <Text numberOfLines={1} style={[styles.label, { color:colors.text }]}>
                 {label}
               </Text>
             </View>
