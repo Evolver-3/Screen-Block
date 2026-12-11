@@ -1,79 +1,91 @@
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native'
+import { View, Text, Pressable, ScrollView, StyleSheet ,SectionList} from 'react-native'
 import { router } from 'expo-router';
 import Wrapper from '../../components/helper/Wrapper';
 import { settingsData } from '../../data';
 import { ChevronRight } from 'lucide-react-native';
+import { useTheme } from '../../hooks/useTheme';
 
 const Settings = () => {
-  return (
-    <Wrapper>
+   
+  const {colors}=useTheme()
 
-     //Top Heading
-      <View
-        style={styles.topContent}>
-          <Text style={styles.title}>Settings</Text>
+    return (
+    <Wrapper
+     >
+      <View style={styles.container}>
+        <View style={[styles.topBar]}>
+          <Text 
+          style={[styles.topText,{color:colors.headText}]}>
+          {"Settings"}
+          </Text>
+        </View>
+
+
+        <SectionList
+          sections={settingsData}
+          showsVerticalScrollIndicator={false}
+          style={{flex:1,paddingTop:8}}
+          keyExtractor={item=>item.id}
+          contentContainerStyle={styles.list}
+          renderSectionHeader={({section:{title}})=>(
+          <View
+          style={{marginTop:10,paddingLeft:6}}>
+            <Text
+            style={[styles.groupHead,{color:colors.textsmall}]}>{title}</Text>
+          </View>
+        )}
+      
+            renderItem={({item})=>{
+
+              const Icon=item.icon
+              return(
+              <View
+              key={item.id}
+              style={styles.render}
+              >
+
+                {/* Card Settings card Ui */}
+                <Pressable
+                  
+                  // onPress={() => {
+                  //   if (item.id === 'permissions') {
+                  //     router.push('/AllowAccess');
+                  //     return;
+                  //   }else if(item.id==="notifications"){
+                  //     router.push('/AllowNotification')
+                  //   }
+                  // }}
+                  style={[styles.tile,{
+                    backgroundColor:colors.cardColor,
+                    borderColor:colors.border
+                  }]}
+                  accessibilityRole="button">
+
+                    <View style={styles.rightContent}>
+                      <View style={[styles.iconContainer,{
+                        backgroundColor:colors.cardColor2,
+                        borderColor:colors.borderNew
+                      }]}>
+                        <Icon size={21} color={colors.text}/>
+                      </View>
+
+                      <View style={styles.settingText}>
+                        <Text style={[styles.itemTitle,{
+                          color:colors.textBig
+                        }]}>{item.title}</Text>
+                        <Text style={[styles.itemDescription,{
+                          color:colors.textsmall
+                        }]}>{item.description}</Text>
+                      </View>
+                    </View>
+                  <ChevronRight size={18} color={colors.iconBg}/>
+                </Pressable>
+              </View>
+            )}}
+        />
+
       </View>
 
-      //Scrolled App Data
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.appList}>
-        {settingsData.map((setting)=>(
-
-          //A Multi tabs for settings
-          <View
-          key={setting.title}
-          style={styles.render}>
-
-          //Content heading
-            <Text style={
-              styles.entryTitle
-            }>{setting.title}</Text>
-
-          //mapping the whole cards
-
-            {setting.data.map((item)=>{
-
-              //Stored icon value in a variable
-              const Icon=item.icon;
-
-              //Showing all the setting tab as UI
-              return (
-                <View className='flex-none'>
-                <Pressable
-                key={item.id}
-                onPress={() => {
-                  if (item.id === 'permissions') {
-                    router.push('/(tabs)/AllowAccess');
-                    return;
-                  }
-
-                  console.log(item.id);
-                }}
-                accessibilityRole="button"
-                style={styles.settingRow}>
-
-                  <View style={styles.rightcontent}>
-                  <View style={styles.iconContainer}>
-                    <Icon size={21} color="#5f4a3d"/>
-                  </View>
-
-                  <View style={styles.settingText}>
-                    <Text style={styles.itemTitle}>{item.title}</Text>
-                    <Text style={styles.itemDescription}>{item.description}</Text>
-                  </View>
-                  </View>
-
-                  <ChevronRight size={18} color="#806a5c"/>
-                </Pressable>
-                </View>
-              )
-            })}
-
-
-          </View>
-        ))}
-      </ScrollView>
     </Wrapper>
   )
 }
@@ -81,75 +93,62 @@ const Settings = () => {
 export default Settings
 
 const styles=StyleSheet.create({
-  topContent:{
-    marginTop:20,
-    marginHorizontal:0,
-    paddingHorizontal:20,
-    paddingVertical:10,
+  container:{
+    flex:1,
+    paddingHorizontal:18,
+    paddingTop:15
   },
-  title: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: '#24201d',
+  list:{
+    flexGrow:1,
+    paddingBottom:100
   },
-  appList: {
-    paddingHorizontal: 0,
-    paddingTop:18,
-    paddingBottom:70,
+  topBar:{
+    paddingLeft:0,
+  },
+  topText:{
+    fontSize:28,
+    fontWeight:600
   },
   render:{
-    flexDirection:"column",
-    rowGap:8,
-    paddingHorizontal:10,
-    marginBottom:20,
+    flexDirection:"column"
   },
-  entryTitle:{
+  groupHead:{
     fontSize:14,
-    paddingLeft:8,
-    marginBottom:4,
-    fontWeight:"700",
-    color:"#806a5c",
-    letterSpacing:0.8,
+    fontWeight:500
   },
-  settingRow:{
+  tile:{
     flexDirection:"row",
     alignItems:"center",
     justifyContent:"space-between",
-    paddingVertical:10,
-    paddingHorizontal:12,
-    backgroundColor:"#ffffff",
-    borderRadius:18,
+    padding:10,
+    borderRadius:20,
     borderWidth:1,
-    borderColor:"rgba(95,74,61,0.10)",
+    marginTop:10,
   },
-  settingRowPressed:{
-    backgroundColor:"#f4efe7",
-  },
-  rightcontent:{
+  rightContent:{
     flexDirection:"row",
-    alignItems:"center"
-
+    alignItems:"center",
+    justifyContent:"space-between",
+    gap:20
   },
   iconContainer:{
-    width:44,
-    height:44,
-    borderRadius:14,
+    width:46,
+    height:46,
+    borderRadius:10,
     alignItems:"center",
-    justifyContent:"center",
-    backgroundColor:"#f1ebe3",
+    justifyContent:"center"
   },
   settingText:{
-    marginHorizontal:12,
+    flexDirection:"column",
+    gap:2
   },
   itemTitle:{
     fontSize:17,
-    fontWeight:"700",
-    color:"#24201d",
+    fontWeight:"500",
   },
   itemDescription:{
     marginTop:3,
     fontSize:13,
-    lineHeight:18,
-    color:"#6f6259",
+    lineHeight:18
   }
 })
