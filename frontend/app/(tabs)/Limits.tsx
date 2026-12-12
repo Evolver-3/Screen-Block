@@ -1,21 +1,20 @@
 import { useState, useCallback } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View, Image } from 'react-native';
-import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
-import { Trash2 } from 'lucide-react-native';
+import { AppState,  StyleSheet, Text, View } from 'react-native';
 import Wrapper from '../../components/helper/Wrapper';
 import ModalAnimate from '../../components/limitPage/ModalAnimate';
 import {
   loadSelectedAppPackageNames,
   saveSelectedAppPackageNames,
 } from '../../services/selectedAppsStorage';
-import { TimeConvert } from '../../helper/TimeConvert';
 import deviceManager from '../../modules/device-manager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
 import AppListShimmer from '../../components/helper/AppListShimmer';
+import { useTheme } from '../../hooks/useTheme';
+import Animated, { LinearTransition, Easing } from 'react-native-reanimated';
+import ExpandedTab from '../../components/limitPage/ExpandedTab'
 
 export default function Limits() {
-
 
   // state for app data
   const [selectedApps,setSelectedApps]=useState<AppUsage| null>(null)
@@ -35,16 +34,21 @@ export default function Limits() {
   // state for error handling
   const [error,setError]=useState("")
 
-  //fetching
+  //expandedpackageName state
+
+  const [expandedPackageName,setExpandedPackageName]=useState<string | null>(null)
+
+  //fetching the app usage data from devicemanager, on certain period.
 
   useFocusEffect(
     useCallback(()=>{
       let active=true;
+      
+      let midnightTimeout: ReturnType<typeof setTimeout>;
 
       const loadApps=async()=>{
-        setLoading(true)
-
         try {
+          // getting the selected apps and the data of all the apps from device-manager
           const [selectedNames,deviceApps]=await Promise.all([
             loadSelectedAppPackageNames(),
             deviceManager.getInstalledAppsUsageTime()
@@ -52,12 +56,15 @@ export default function Limits() {
 
           if(!active) return;
 
+          //filter the data according to the selected apps with their names, sort them in decreasing order according to their usageTime
+
           const selectedAppsData=deviceApps.filter(app=>selectedNames.has(app.packageName)).sort((a,b)=>b.usageMs-a.usageMs)
 
           setSelectedApps(selectedAppsData)
+          setError("")
 
-        } catch (error) {
-          if(active) setError(String(error))
+        } catch (loadError) {
+          if(active) setError(String(loadError))
           
         }finally{
           if(active) setLoading(false)
@@ -65,14 +72,40 @@ export default function Limits() {
 
       }
 
-      loadApps()
+      //to refetch the data on midnight to get new day data
+
+      const scheduleMidnightRefresh=()=>{
+        const now=new Date()
+        const nextMidnight=new Date(now)
+        console.log(now,nextMidnight)
+        nextMidnight.setHours(24,0,0,100)
+
+        //calling the loadApps everynight
+        midnightTimeout=setTimeout(()=>{
+          void loadApps()
+          scheduleMidnightRefresh()
+        },Math.max(0,nextMidnight.getTime()-now.getTime()))
+      }
+
+      //initial load
+      void loadApps()
+      //whenever the limits page got active reloads loadApps
+      const appStateSubscription=AppState.addEventListener('change',state=>{
+        if(state==='active') void loadApps()
+      })
+
+      scheduleMidnightRefresh()
+
+      //fallback
       return()=>{
         active=false
+        appStateSubscription.remove()
+        clearTimeout(midnightTimeout)
       }
     },[])
   )
 
-  //function for modal, which gets the new limitsMs for a particular packageName
+  //provide the function for modal, which gets the new limitsMs for selected packages
   const handleSave=async(packageName:string,limitMs:number)=>{
     const nextLimits={
       ...limitsData,
@@ -81,43 +114,53 @@ export default function Limits() {
 
     setLimitsData(nextLimits)
 
+    //set the data in AsyncStorage with key
     await AsyncStorage.setItem(
       'screenblock:app-limits',
       JSON.stringify(nextLimits)
     )
 
     // now save the value on deviceManger so the native can reach the chosen values
-
     await deviceManager.saveAppLimit(packageName,limitMs)
     setTabOpen(false)
   }
 
-  //function for removing an chosen app
+  //function for removing an app
   const handleRemoveApp = async (packageName: string) => {
 
     try {
+      
+      //getting every selected and stored apps on the AsyncStorage
       const [selectedNames, storedLimits] = await Promise.all([
         loadSelectedAppPackageNames(),
         AsyncStorage.getItem('screenblock:app-limits'),
       ]);
 
+      //add the apps in a set, so that removing with packageName is possible
       const nextSelectedNames = new Set(selectedNames);
+
+      //removing the app from the set
       nextSelectedNames.delete(packageName);
 
+      //delete the app from the asyncStorage for the consistency of the data
       const nextLimits: Record<string, number> = storedLimits
         ? JSON.parse(storedLimits)
         : {};
       delete nextLimits[packageName];
 
+      //now save the remaining apps on the asyncStorage, also remove the limit data from the deviceManager
       await Promise.all([
         saveSelectedAppPackageNames(nextSelectedNames),
         AsyncStorage.setItem('screenblock:app-limits', JSON.stringify(nextLimits)),
         deviceManager.removeAppLimit(packageName),
       ]);
 
+      //update the state variable by removing the app with the packageName
       setSelectedApps(current =>
         current?.filter(app => app.packageName !== packageName) ?? null,
       );
+
+      //update the state for limits data
       setLimitsData(nextLimits);
     } catch (removeError) {
       setError(String(removeError));
@@ -140,75 +183,49 @@ export default function Limits() {
       }
     },[])
   )
+
+  //to give a time animation on deletion of the row, so that the rows below it have a smooth transition
+  const rowLayout=LinearTransition.duration(180).easing(Easing.out(Easing.cubic))
   
+  const {colors}=useTheme()
 
   return (
     <Wrapper>
-
-      <FlatList
-      data={selectedApps?? []}
-      keyExtractor={item=>item.packageName}
-      style={{flex:1,paddingTop:30,paddingBottom:100}}
-      contentContainerStyle={styles.scrollContainer}
-      ListEmptyComponent={loading ? <AppListShimmer variant="limits" /> : undefined}
-      ListHeaderComponent={
+      <View style={styles.container}>
         <View
         style={styles.topHeading}>
           <Text
-          style={styles.topText}>
-            Set limit
-          </Text>
+          style={[styles.topText,{color:colors.headText}]}>{"Set limit"}</Text>
         </View>
-      }
+
+      <Animated.FlatList
+      itemLayoutAnimation={rowLayout}
+      data={selectedApps?? []}
+      showsVerticalScrollIndicator={false}
+      keyExtractor={item=>item.packageName}
+      style={{flex:1,paddingTop:8}}
+      contentContainerStyle={styles.scrollContainer}
+      ListEmptyComponent={loading ? <AppListShimmer variant="limits" /> : undefined}
 
       renderItem={({item})=>{
         const limitsMs=limitsData[item.packageName]
         return(
-          <View style={styles.swipeCard}>
-
-
-            <ReanimatedSwipeable
-              containerStyle={styles.swipeableContainer}
-              friction={4}
-              rightThreshold={42}
-              overshootRight={false}
-              renderRightActions={() => (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ${item.name} from selected apps`}
-                  onPress={() => void handleRemoveApp(item.packageName)}
-                  style={styles.removeAction}>
-                  <Trash2 size={20} color="#ffffff" />
-                  <Text style={styles.removeActionText}>Remove</Text>
-                </Pressable>
-              )}>
-              <Pressable
-                style={styles.app}
-                onPress={() => {
-                  setTabOpen(true);
-                  setClickedApp(item);
-                }}>
-                <Image
-                  source={{ uri: `data:image/png;base64,${item.iconBase64}` }}
-                  style={styles.image}
-                />
-
-                <View style={styles.sideContent}>
-                  <View>
-                    <Text style={styles.appName}>{item.name}</Text>
-                    <Text style={styles.appTimer}>{TimeConvert(item.usageMs)}</Text>
-                  </View>
-
-                  <Text>
-                    {limitsMs !== undefined ? TimeConvert(limitsMs) : 'Set limit'} until limit
-                  </Text>
-                </View>
-              </Pressable>
-            </ReanimatedSwipeable>
-          </View>
+          <ExpandedTab 
+            item={item}
+            setSelectedApps={setSelectedApps}
+            setLimitsData={setLimitsData}
+            setError={setError}
+            setTabOpen={setTabOpen}
+            setClickedApp={setClickedApp}
+            expanded={expandedPackageName===item.packageName}
+            onToggleExpand={()=>
+              setExpandedPackageName(current=>current===item.packageName ? null: item.packageName)
+            }
+          />
         )
       }}
       />
+      </View>
 
       <ModalAnimate
       visible={tabOpen}
@@ -220,56 +237,39 @@ export default function Limits() {
 }
 
 const styles = StyleSheet.create({
+  container:{
+    flex:1,
+    paddingHorizontal:18,
+    paddingTop:15
+  },
   scrollContainer:{
-    padding:24,
-    paddingTop:0,
-    flexGrow:1
+    flexGrow:1,
+    paddingBottom:100
   },
   swipeCard:{
     width:'100%',
     marginVertical:8,
-    borderRadius:20,
-    elevation:2,
-    shadowColor:'#342a20',
-    shadowOffset:{ width:0, height:2 },
-    shadowOpacity:0.07,
-    shadowRadius:6,
+    borderRadius:20
   },
   swipeableContainer:{
     borderRadius:20,
     overflow:'hidden',
-  },
-  removeAction:{
-    width:88,
-    flex:1,
-    alignItems:'center',
-    justifyContent:'center',
-    gap:5,
-    backgroundColor:'#e85c52',
-  },
-  removeActionText:{
-    color:'#ffffff',
-    fontSize:12,
-    fontWeight:'700',
   },
   app:{
   flexDirection:"row",
   alignItems:'center',
   borderRadius:20,
   borderWidth:1,
-  borderColor:'#e9e2d9',
-  backgroundColor:'#fffdf9',
   paddingVertical:13,
   paddingHorizontal:15,
-  gap:14,
+  gap:24,
 },
 image:{
   width:40,
   height:40,
   borderRadius:10,
-  borderWidth:1,
-  borderColor:'#eee8df',
-  backgroundColor:'#f2eee8',
+  borderWidth:1
+,
 },
 sideContent:{
   flexDirection:'row',
@@ -288,17 +288,17 @@ appTimer:{
   color:'#756b63',
 },
 topHeading:{
-  paddingVertical:10,
-  paddingHorizontal:15,
-  marginBottom:0,
-  flexDirection:'row',
-  alignItems:"center",
-  justifyContent:"space-between"
+  paddingLeft:0
 },
 topText:{
-  fontSize:20,
-  fontWeight:'500',
-  color:'#24201d',
+  fontSize:28,
+  fontWeight:600
+},
+icon:{
+  width:20,
+  height:20,
+  borderRadius:10,
+  alignItems:"center"
 }
 
 
